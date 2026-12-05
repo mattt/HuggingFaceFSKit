@@ -23,8 +23,15 @@ final class HuggingFaceAuth: NSObject, ASWebAuthenticationPresentationContextPro
     private var expectedState = ""
 
     func startOAuthSignIn() {
-        let verifier = randomURLSafeString(length: 64)
-        let state = randomURLSafeString(length: 32)
+        let verifier: String
+        let state: String
+        do {
+            verifier = try randomURLSafeString(length: 64)
+            state = try randomURLSafeString(length: 32)
+        } catch {
+            statusMessage = "Could not generate random values: \(error.localizedDescription)"
+            return
+        }
         guard let challenge = challengeFromVerifier(verifier) else {
             statusMessage = "Could not create PKCE challenge."
             return
@@ -215,9 +222,12 @@ final class HuggingFaceAuth: NSObject, ASWebAuthenticationPresentationContextPro
         return Data(digest).base64URLEncodedString()
     }
 
-    private func randomURLSafeString(length: Int) -> String {
+    private func randomURLSafeString(length: Int) throws -> String {
         var bytes = [UInt8](repeating: 0, count: length)
-        _ = SecRandomCopyBytes(kSecRandomDefault, length, &bytes)
+        let status = SecRandomCopyBytes(kSecRandomDefault, length, &bytes)
+        guard status == errSecSuccess else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
         return Data(bytes).base64URLEncodedString()
     }
 
